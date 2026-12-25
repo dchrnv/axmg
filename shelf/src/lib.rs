@@ -20,10 +20,12 @@
 //!
 //! Для глубокого руководства по интеграции см. `docs/GUIDE.md`.
 
+pub mod boundary;
 pub mod context;
 pub mod cooc;
 pub mod death;
 pub mod engine;
+pub mod floor;
 pub mod inverted;
 pub mod merge;
 pub mod ppmi;
@@ -40,11 +42,13 @@ pub mod port;
 pub mod recall;
 pub mod recognizer;
 
+pub use boundary::{find_boundaries, segment_to_floor, BoundaryConfig, BoundarySignal, ContextModel};
 pub use death::{DeathLog, FocusConcept, FocusEvent, FocusSet, MarkOutcome, WeightCutOutcome};
 pub use engine::{
     Axmg, AxmgBuilder, AxmgConfig, AxmgError, EngineStats, IngestReport, RecallResponse,
     TimelineEntry,
 };
+pub use floor::{Floor, TransitionRow};
 pub use merge::Sequence;
 pub use persist::{load, load_all, save, save_all, LoadError};
 pub use recall::{recall, recall_from_csr, RecallCandidate, RecallConfig, RecallResult};

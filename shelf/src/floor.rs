@@ -1,0 +1,166 @@
+//! Реальная полка (этаж) поверх общего append-only `Store`.
+//!
+//! `Store` хранит неизменяемые тела токенов в одной плоской арене.
+//! `Floor` добавляет поверх него явный этаж: собственный словарь (`tokens`),
+//! последовательность (`sequence`), частоты (`counts`) и статистику переходов.
+//! Тела токенов не копируются — полка оперирует только `TokenId`.
+
+use crate::store::{Store, TokenId};
+use std::collections::{HashMap, HashSet};
+
+/// Распределение следующего токена для одного контекста.
+#[derive(Clone, Debug, Default)]
+pub struct TransitionRow {
+    pub next_counts: HashMap<TokenId, u64>,
+    pub total: u64,
+}
+
+impl TransitionRow {
+    pub fn record(&mut self, next: TokenId) {
+        *self.next_counts.entry(next).or_insert(0) += 1;
+        self.total += 1;
+    }
+
+    /// Энтропия ветвления $H(X \mid ctx)$ в битах (каузальная: не смотрит на следующий токен).
+    pub fn entropy_bits(&self) -> f64 {
+        if self.total == 0 {
+            return 0.0;
+        }
+        let total = self.total as f64;
+        self.next_counts
+            .values()
+            .filter(|&&c| c > 0)
+            .map(|&c| {
+                let p = c as f64 / total;
+                -p * p.log2()
+            })
+            .sum()
+    }
+
+    /// Удивительность (surprisal) конкретного перехода $-\log_2 P(\text{next} \mid ctx)$ в битах.
+    pub fn surprisal_bits(&self, next: TokenId) -> Option<f64> {
+        if self.total == 0 {
+            return None;
+        }
+        let c = *self.next_counts.get(&next)?;
+        if c == 0 {
+            return None;
+        }
+        let p = c as f64 / self.total as f64;
+        Some(-p.log2())
+    }
+}
+
+/// Одна полка (этаж) иерархии представлений поверх `Store`.
+#[derive(Clone, Debug)]
+pub struct Floor {
+    pub index: u32,
+    pub tokens: Vec<TokenId>,
+    token_set: HashSet<TokenId>,
+    pub sequence: Vec<TokenId>,
+    counts: HashMap<TokenId, u64>,
+    transitions: HashMap<TokenId, TransitionRow>,
+}
+
+impl Floor {
+    pub fn new(index: u32) -> Self {
+        Self {
+            index,
+            tokens: Vec::new(),
+            token_set: HashSet::new(),
+            sequence: Vec::new(),
+            counts: HashMap::new(),
+            transitions: HashMap::new(),
+        }
+    }
+
+    /// Построить базовую полку 0 из сырых байт, интернируя их в `Store`.
+    pub fn from_bytes(store: &mut Store, bytes: &[u8]) -> Self {
+        let mut floor = Self::new(0);
+        floor.sequence.reserve(bytes.len());
+        for &b in bytes {
+            let id = store.intern(0, &[b as u32]);
+            store.touch(id);
+            floor.push(id);
+        }
+        floor
+    }
+
+    /// Добавить один токен в конец потока этой полки.
+    pub fn push(&mut self, id: TokenId) {
+        if let Some(&prev) = self.sequence.last() {
+            self.transitions.entry(prev).or_default().record(id);
+        }
+        if self.token_set.insert(id) {
+            self.tokens.push(id);
+        }
+        *self.counts.entry(id).or_insert(0) += 1;
+        self.sequence.push(id);
+    }
+
+    /// Длина последовательности на этой полке.
+    pub fn len(&self) -> usize {
+        self.sequence.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.sequence.is_empty()
+    }
+
+    /// Размер словаря (число уникальных токенов на этой полке).
+    pub fn vocab_len(&self) -> usize {
+        self.tokens.len()
+    }
+
+    pub fn contains(&self, id: TokenId) -> bool {
+        self.token_set.contains(&id)
+    }
+
+    pub fn count_of(&self, id: TokenId) -> u64 {
+        self.counts.get(&id).copied().unwrap_or(0)
+    }
+
+    pub fn transition_row(&self, prev: TokenId) -> Option<&TransitionRow> {
+        self.transitions.get(&prev)
+    }
+
+    /// Энтропия ветвления после токена `prev` на этой полке.
+    pub fn conditional_entropy(&self, prev: TokenId) -> Option<f64> {
+        self.transitions.get(&prev).map(TransitionRow::entropy_bits)
+    }
+
+    /// Побитно раскрыть последовательность этой полки обратно в исходные байты.
+    pub fn decode_bytes(&self, store: &Store) -> Vec<u8> {
+        let mut out = Vec::new();
+        for &id in &self.sequence {
+            out.extend_from_slice(&store.bytes_of(id));
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn floor_tracks_vocab_counts_transitions_and_roundtrips() {
+        let mut store = Store::new();
+        store.init_factory();
+        let bytes = b"abacab";
+        let floor = Floor::from_bytes(&mut store, bytes);
+
+        assert_eq!(floor.index, 0);
+        assert_eq!(floor.len(), 6);
+        assert_eq!(floor.vocab_len(), 3);
+        assert_eq!(floor.decode_bytes(&store), bytes);
+
+        let a = store.intern(0, &[b'a' as u32]);
+        let b = store.intern(0, &[b'b' as u32]);
+        assert_eq!(floor.count_of(a), 3);
+        assert_eq!(floor.count_of(b), 2);
+        // После 'a' встречаются 'b' (2 раза) и 'c' (1 раз) => энтропия > 0.
+        let h_a = floor.conditional_entropy(a).expect("row for a");
+        assert!(h_a > 0.9 && h_a < 0.93, "unexpected entropy {h_a}");
+    }
+}
