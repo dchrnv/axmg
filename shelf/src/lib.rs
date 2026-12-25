@@ -34,6 +34,7 @@ mod naive_reference;
 pub mod persist;
 pub mod rng;
 pub mod second_shelf;
+pub mod segment;
 pub mod store;
 pub mod surprise;
 pub mod walks;
@@ -53,6 +54,7 @@ pub use merge::Sequence;
 pub use persist::{load, load_all, save, save_all, LoadError};
 pub use recall::{recall, recall_from_csr, RecallCandidate, RecallConfig, RecallResult};
 pub use recognizer::StreamingRecognizer;
+pub use segment::{segment_lexicon, SegmentConfig, SegmentResult};
 pub use store::{Store, TokenId};
 pub use surprise::{
     classify_surprise, compute_surprise_score, s_growth, s_static, s_static_focused, surprise,
