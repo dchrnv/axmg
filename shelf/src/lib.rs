@@ -48,7 +48,7 @@ pub use engine::{
     Axmg, AxmgBuilder, AxmgConfig, AxmgError, EngineStats, IngestReport, RecallResponse,
     TimelineEntry,
 };
-pub use floor::{Floor, TransitionRow};
+pub use floor::{Floor, FloorStack, FloorStackConfig, FloorStackStop, TransitionRow};
 pub use merge::Sequence;
 pub use persist::{load, load_all, save, save_all, LoadError};
 pub use recall::{recall, recall_from_csr, RecallCandidate, RecallConfig, RecallResult};

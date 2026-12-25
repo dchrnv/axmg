@@ -141,6 +141,11 @@ impl Floor {
         self.tokens.len()
     }
 
+    /// Число уникальных токенов на этой полке, встретившихся минимум `min_count` раз.
+    pub fn vocab_len_min_count(&self, min_count: u64) -> usize {
+        self.counts.values().filter(|&&c| c >= min_count).count()
+    }
+
     pub fn contains(&self, id: TokenId) -> bool {
         self.token_set.contains(&id)
     }
@@ -165,6 +170,103 @@ impl Floor {
             out.extend_from_slice(&store.bytes_of(id));
         }
         out
+    }
+}
+
+/// Причина остановки роста `FloorStack`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FloorStackStop {
+    /// Достигнут предохранитель `max_floors`.
+    MaxFloors,
+    /// Поток стал короче `min_seq_len`.
+    TooShort { len: usize },
+    /// Сжатие очередного этажа ниже `min_compression`.
+    LowCompression { ratio: f64 },
+    /// Доля повторяющихся (>= 2 раз) узлов на новом этаже ниже `min_repeated_ratio`.
+    LowRepetition { repeated_ratio: f64 },
+}
+
+/// Параметры многоэтажного роста (принцип H-Net: одно правило этаж за этажом).
+#[derive(Clone, Copy, Debug)]
+pub struct FloorStackConfig {
+    pub order: usize,
+    pub boundary: crate::boundary::BoundaryConfig,
+    /// Минимальная длина потока для попытки построить следующий этаж.
+    pub min_seq_len: usize,
+    /// Минимальное сжатие `prev.len() / next.len()` для принятия нового этажа.
+    pub min_compression: f64,
+    /// Минимальная доля уникальных токенов с частотой >= 2 на новом этаже.
+    pub min_repeated_ratio: f64,
+    /// Предохранитель числа дополнительных этажей (не фиксированная архитектура).
+    pub max_floors: usize,
+}
+
+impl Default for FloorStackConfig {
+    fn default() -> Self {
+        Self {
+            order: 2,
+            boundary: crate::boundary::BoundaryConfig {
+                cut_on_unknown: true,
+                ..crate::boundary::BoundaryConfig::default()
+            },
+            min_seq_len: 32,
+            min_compression: 1.08,
+            min_repeated_ratio: 0.05,
+            max_floors: 12,
+        }
+    }
+}
+
+/// Стопка реальных полок поверх одного общего `Store`.
+#[derive(Clone, Debug)]
+pub struct FloorStack {
+    pub floors: Vec<Floor>,
+    pub stop_reason: FloorStackStop,
+}
+
+impl FloorStack {
+    /// Выращивать этажи поверх `base`, пока очередное применение того же правила
+    /// границы реально сжимает поток и порождает повторяемые узлы.
+    pub fn build(store: &mut Store, base: Floor, cfg: &FloorStackConfig) -> Self {
+        let mut floors = vec![base];
+        let mut stop_reason = FloorStackStop::MaxFloors;
+
+        for _ in 0..cfg.max_floors {
+            let prev = floors.last().expect("floors always non-empty");
+            if prev.len() < cfg.min_seq_len {
+                stop_reason = FloorStackStop::TooShort { len: prev.len() };
+                break;
+            }
+            let mut model = crate::boundary::ContextModel::new(cfg.order);
+            model.fit(&prev.sequence);
+            let next = crate::boundary::segment_to_floor(store, prev, &model, &cfg.boundary);
+
+            let ratio = prev.len() as f64 / next.len().max(1) as f64;
+            if ratio < cfg.min_compression {
+                stop_reason = FloorStackStop::LowCompression { ratio };
+                break;
+            }
+            let repeated = next.vocab_len_min_count(2) as f64;
+            let repeated_ratio = repeated / next.vocab_len().max(1) as f64;
+            if repeated_ratio < cfg.min_repeated_ratio {
+                stop_reason = FloorStackStop::LowRepetition { repeated_ratio };
+                break;
+            }
+            floors.push(next);
+        }
+
+        Self {
+            floors,
+            stop_reason,
+        }
+    }
+
+    pub fn top(&self) -> &Floor {
+        self.floors.last().expect("floors always non-empty")
+    }
+
+    pub fn decode_bytes(&self, store: &Store) -> Vec<u8> {
+        self.top().decode_bytes(store)
     }
 }
 
@@ -203,5 +305,29 @@ mod tests {
         assert_eq!(floor.index, 1);
         assert_eq!(floor.len(), text.chars().count());
         assert_eq!(floor.decode_bytes(&store), text.as_bytes());
+    }
+
+    #[test]
+    fn floor_stack_grows_multiple_floors_and_roundtrips_losslessly() {
+        let mut store = Store::new();
+        store.init_factory();
+        let text = "alpha beta gamma alpha beta delta alpha beta gamma ".repeat(40);
+        let base = Floor::from_str_chars(&mut store, &text);
+        let cfg = FloorStackConfig {
+            boundary: crate::boundary::BoundaryConfig {
+                min_context_count: 3,
+                min_bits: 0.8,
+                min_delta_bits: 0.3,
+                max_chunk_len: 16,
+                cut_on_unknown: true,
+                ..crate::boundary::BoundaryConfig::default()
+            },
+            min_compression: 1.05,
+            min_repeated_ratio: 0.05,
+            ..FloorStackConfig::default()
+        };
+        let stack = FloorStack::build(&mut store, base, &cfg);
+        assert!(stack.floors.len() >= 2, "ожидался рост хотя бы на 1 этаж");
+        assert_eq!(stack.decode_bytes(&store), text.as_bytes());
     }
 }

@@ -68,18 +68,28 @@ impl ContextModel {
         None
     }
 
-    /// Энтропия ветвления (биты) для следующего элемента после `prefix`.
-    pub fn entropy_at(&self, prefix: &[TokenId], min_count: u64) -> f64 {
+    /// Энтропия ветвления (биты) для следующего элемента после `prefix`,
+    /// либо `None`, если подходящего контекста с `total >= min_count` нет.
+    pub fn entropy_opt(&self, prefix: &[TokenId], min_count: u64) -> Option<f64> {
         self.lookup(prefix, min_count)
             .map(TransitionRow::entropy_bits)
-            .unwrap_or(0.0)
+    }
+
+    /// Энтропия ветвления (биты) для следующего элемента после `prefix`.
+    pub fn entropy_at(&self, prefix: &[TokenId], min_count: u64) -> f64 {
+        self.entropy_opt(prefix, min_count).unwrap_or(0.0)
+    }
+
+    /// Удивительность (биты) фактического перехода `prefix -> next`,
+    /// либо `None`, если контекст или переход не наблюдались.
+    pub fn surprisal_opt(&self, prefix: &[TokenId], next: TokenId, min_count: u64) -> Option<f64> {
+        self.lookup(prefix, min_count)
+            .and_then(|row| row.surprisal_bits(next))
     }
 
     /// Удивительность (биты) фактического перехода `prefix -> next`.
     pub fn surprisal_at(&self, prefix: &[TokenId], next: TokenId, min_count: u64) -> f64 {
-        self.lookup(prefix, min_count)
-            .and_then(|row| row.surprisal_bits(next))
-            .unwrap_or(0.0)
+        self.surprisal_opt(prefix, next, min_count).unwrap_or(0.0)
     }
 }
 
@@ -106,6 +116,9 @@ pub struct BoundaryConfig {
     pub min_delta_bits: f64,
     /// Максимальная длина одного отрезка (защита от вырожденных длинных кусков).
     pub max_chunk_len: usize,
+    /// Если `true`, незнакомый/редкий контекст (`total < min_context_count`)
+    /// считается неопределённым и ставит разрез вместо слепого склеивания.
+    pub cut_on_unknown: bool,
 }
 
 impl Default for BoundaryConfig {
@@ -116,6 +129,7 @@ impl Default for BoundaryConfig {
             min_bits: 1.5,
             min_delta_bits: 0.5,
             max_chunk_len: 16,
+            cut_on_unknown: false,
         }
     }
 }
@@ -136,15 +150,17 @@ pub fn find_boundaries(
 
     for i in 1..seq.len() {
         let prefix = &seq[..i];
-        let score = match cfg.signal {
-            BoundarySignal::Entropy => model.entropy_at(prefix, cfg.min_context_count),
-            BoundarySignal::Surprisal => model.surprisal_at(prefix, seq[i], cfg.min_context_count),
+        let opt_score = match cfg.signal {
+            BoundarySignal::Entropy => model.entropy_opt(prefix, cfg.min_context_count),
+            BoundarySignal::Surprisal => model.surprisal_opt(prefix, seq[i], cfg.min_context_count),
         };
+        let hit_unknown = cfg.cut_on_unknown && opt_score.is_none();
+        let score = opt_score.unwrap_or(0.0);
         let delta = score - prev_score;
         let hit_limit = cfg.max_chunk_len > 0 && (i - chunk_start) >= cfg.max_chunk_len;
         let hit_signal = score >= cfg.min_bits && delta >= cfg.min_delta_bits;
 
-        if hit_limit || hit_signal {
+        if hit_limit || hit_unknown || hit_signal {
             cuts.push(i);
             chunk_start = i;
         }
@@ -201,6 +217,7 @@ mod tests {
             min_bits: 0.8,
             min_delta_bits: 0.3,
             max_chunk_len: 16,
+            cut_on_unknown: false,
         };
         let floor1 = segment_to_floor(&mut store, &floor0, &model, &cfg);
 

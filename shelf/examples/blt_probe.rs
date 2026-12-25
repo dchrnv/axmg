@@ -106,6 +106,7 @@ fn main() {
         min_bits: 1.5,
         min_delta_bits: 0.5,
         max_chunk_len: 16,
+        cut_on_unknown: false,
     };
     println!("=== axmg blt_probe [chars] (cfg={cfg:?}) ===\n");
 
