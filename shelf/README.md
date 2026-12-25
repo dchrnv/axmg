@@ -2,7 +2,7 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](../LICENSE)
 [![Rust: 2024](https://img.shields.io/badge/Rust-2024-orange.svg)](https://www.rust-lang.org)
-![Status: Frozen v0.1.0](https://img.shields.io/badge/Status-Frozen%20v0.1.0-green.svg)
+![Version: v0.5.0](https://img.shields.io/badge/Version-v0.5.0-green.svg)
 
 `shelf` — это встраиваемая, независимая и детерминированная Rust-библиотека ассоциативной памяти без использования векторных баз данных, эмбеддингов и нейросетевых словарей.
 
@@ -16,7 +16,7 @@
 
 ```toml
 [dependencies]
-axmg = "0.1.0"
+axmg = "0.5.0"
 ```
 
 ### 1. Минимальный пример (In-Memory)
@@ -98,6 +98,10 @@ let memory = AxmgBuilder::new()
 | **Eviction & FocusSet ($K=3$)** | Generational GC (mark без sweep). Корневое окно $K=3$ оборотов + срез 25% пограничных по PPMI-весу. | [`death.rs`](src/death.rs) |
 | **Surprise ($S_{\text{static}}, S_{\text{growth}}$)** | Потоковый расчет удивления в горячем цикле без клонирования стора. Классификация: Familiar / NovelGrowth / Noise. | [`surprise.rs`](src/surprise.rs) |
 | **PPMI Recall** | Субграфный ассоциативный поиск по матрице совместной встречаемости. | [`recall.rs`](src/recall.rs) |
+| **Floor / FloorStack** | Реальные этажи поверх общего `Store` (`from_bytes`, `from_str_chars`), многоэтажный рост без фиксированного числа полок. | [`floor.rs`](src/floor.rs) |
+| **BLT Boundaries** | Каузальный детектор границ по энтропии/удивительности с n-арной нарезкой произвольной длины. | [`boundary.rs`](src/boundary.rs) |
+| **MDL Segment (Morfessor)** | Батчевая декомпозиция в режиме «сна» по минимальной длине описания. | [`segment.rs`](src/segment.rs) |
+| **Persistent KvStore** | Постоянные разреженные L2-нормированные PPMI-ключи `K` и значения `V`, поиск без имени узла. | [`kv.rs`](src/kv.rs) |
 
 ---
 

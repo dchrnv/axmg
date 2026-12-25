@@ -1,5 +1,11 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/axiom-mark-light.svg" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/axiom-mark-dark.svg" />
+  <img src="docs/assets/axiom-mark-dark.svg" alt="axmg" width="84" />
+</picture>
+
 # `axmg`
 
 ### Universal Merkle DAG Associative Memory Engine
@@ -14,7 +20,7 @@
 
 **Embedded, deterministic, zero-vocabulary associative memory engine for Rust.**
 
-[Quickstart](#-quickstart) • [Architecture](#-architecture--data-flow) • [API Cheat Sheet](#-api-cheat-sheet) • [Guide](docs/GUIDE.md) • [Invariants](INVARIANTS.md)
+[Quickstart](#-quickstart) • [Architecture](#-architecture--data-flow) • [API Cheat Sheet](#-api-cheat-sheet) • [Roadmap](ROADMAP.md) • [Results](RESULTS.md) • [Guide](docs/GUIDE.md) • [Invariants](INVARIANTS.md)
 
 </div>
 
@@ -34,6 +40,7 @@ No vector databases. No embedding models. No dictionaries. 100% deterministic an
 - **Sub-graph Associative Recall:** Instant recall of related concepts via sparse PPMI co-occurrence matrices and random walks.
 - **ACID Persistence via `redb`:** Single-transaction atomic commits for token bodies and eviction logs. Resilient against crashes and power loss.
 - **High Token Efficiency:** Proven **96.89% reduction** in LLM prompt context size (32.2x compression factor) when feeding active focus context.
+- **Hierarchical Floors & N-ary Segmentation (v0.5.0):** Explicit `Floor` / `FloorStack` layers above the untouched `Store` (byte and Unicode char constructors), BLT-style entropy boundary detection (`boundary`), batch MDL morpheme discovery (`segment`), and persistent sparse PPMI `KvStore` (`kv`) for recall by context without the target name (**31.8x–35.8x** above random in `kv_probe`).
 
 ---
 
@@ -45,7 +52,7 @@ Add `axmg` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-axmg = "0.1.0"
+axmg = "0.5.0"
 ```
 
 ### 2. Or Run Pre-Built via GitHub Packages
@@ -144,10 +151,23 @@ cargo run -p axmg --example quickstart
 | `memory.stats()` | Engine statistics (token count, compression ratio, active focus ratio). |
 | `memory.save()` | Explicit transactional flush to disk. |
 
+### Layered Memory Modules (v0.5.0)
+
+| Module | Description |
+|---|---|
+| `axmg::floor` | `Floor` (`from_bytes`, `from_str_chars`) and multi-floor `FloorStack` over shared `Store` with lossless `decode_bytes()`. |
+| `axmg::boundary` | Causal branching-entropy / surprisal boundary detector (`ContextModel`, `find_boundaries`, `segment_to_floor`) producing flat n-ary chunks of arbitrary length. |
+| `axmg::segment` | Offline batch MDL decomposition (`segment_lexicon`, Morfessor 1.0 Baseline style) over arbitrary `TokenId` sequences. |
+| `axmg::kv` | Persistent sparse L2-normalized PPMI `KvStore` (`query_by_features`, `query_similar`, `save_json` / `load_json`) stored outside `Store`. |
+
+Probe examples: `blt_probe`, `stack_probe`, `morfessor_probe`, `kv_probe` (see [RESULTS.md](RESULTS.md) for measured outputs).
+
 ---
 
 ## 📚 Documentation & Integration
 
+- [Roadmap](ROADMAP.md) — staged plan for floors, n-ary boundaries, MDL segmentation, persistent KV, and growing VQ.
+- [Experiment Results](RESULTS.md) — recorded numbers and observations across runs (`blt_probe`, `stack_probe`, `morfessor_probe`, `kv_probe`).
 - [Detailed Integration Guide](docs/GUIDE.md) — embedding recipes for LLM agent loops, sensory streaming daemons, and vocalizers.
 - [Fundamental Invariants](INVARIANTS.md) — architectural and cryptographic constraints of the Merkle storage engine.
 - [Development Guide](DEV_GUIDE.md) — engineering rules and verification standards.
@@ -160,7 +180,7 @@ cargo run -p axmg --example quickstart
 
 ## 🧪 Testing & Verification
 
-Run the comprehensive test suite (100 unit & doc tests):
+Run the comprehensive test suite (106 unit tests + 1 doc test; 1 ignored local-corpus calibration test):
 ```bash
 cargo test
 ```

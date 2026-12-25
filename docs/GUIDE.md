@@ -1,7 +1,7 @@
 # axmg — Руководство по интеграции и использованию библиотеки (Library Guide)
 
-**Версия:** 0.1.0 (LTS-фасад)  
-**Крейт:** `shelf` (`axmg-kernel`)  
+**Версия:** 0.5.0  
+**Крейт:** `axmg` (`shelf/`)  
 **Лицензия:** AGPLv3
 
 ---
@@ -151,7 +151,19 @@ impl VocalizerHead {
 
 ---
 
-## 5. Документация и запуск тестов
+## 5. Новые модули полок, границ, MDL и KV (v0.5.0)
+
+Поверх неизменяемого `Store` добавлены 4 независимых модуля (без изменения формата `redb` и старого `merge.rs`):
+- `axmg::floor` (`Floor`, `FloorStack`) — явные этажи поверх `Store` с `from_bytes`, `from_str_chars` и побитовым `decode_bytes()`.
+- `axmg::boundary` (`ContextModel`, `find_boundaries`, `segment_to_floor`) — BLT-границы по энтропии ветвления и удивительности, n-арные отрезки произвольной длины.
+- `axmg::segment` (`segment_lexicon`, `SegmentConfig`) — батчевая MDL-декомпозиция (в духе Morfessor 1.0) в режиме «сна».
+- `axmg::kv` (`KvStore`, `KvConfig`) — постоянный разреженный PPMI KV-индекс с поиском по признакам без имени (`query_by_features`), поиском аналогов (`query_similar`) и сохранением вне `Store` (`save_json` / `load_json`).
+
+Подробности плана и измеренные результаты прогонов см. в [`ROADMAP.md`](../ROADMAP.md) и [`RESULTS.md`](../RESULTS.md).
+
+---
+
+## 6. Документация и запуск тестов
 
 - **Интерактивная HTML-вики:**
   ```bash
