@@ -27,6 +27,7 @@ pub mod death;
 pub mod engine;
 pub mod floor;
 pub mod inverted;
+pub mod kv;
 pub mod merge;
 pub mod ppmi;
 #[cfg(test)]
@@ -50,6 +51,7 @@ pub use engine::{
     TimelineEntry,
 };
 pub use floor::{Floor, FloorStack, FloorStackConfig, FloorStackStop, TransitionRow};
+pub use kv::{KvConfig, KvEntry, KvHit, KvStore, KvValue};
 pub use merge::Sequence;
 pub use persist::{load, load_all, save, save_all, LoadError};
 pub use recall::{recall, recall_from_csr, RecallCandidate, RecallConfig, RecallResult};
