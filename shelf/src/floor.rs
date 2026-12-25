@@ -86,6 +86,35 @@ impl Floor {
         floor
     }
 
+    /// Построить текстовую полку символов Unicode поверх фабричных байт уровня 0.
+    ///
+    /// Однобайтовые ASCII-символы переиспользуют фабричный токен уровня 0;
+    /// многобайтовые символы UTF-8 интернируются как плоские n-арные узлы уровня 1
+    /// над своими байтами. Поэтому возвращаемая полка имеет `index = 1`, и
+    /// следующая полка (отрезки BLT/H-Net) естественным образом получает уровень 2.
+    pub fn from_str_chars(store: &mut Store, text: &str) -> Self {
+        let mut floor = Self::new(1);
+        floor.sequence.reserve(text.chars().count());
+        let mut buf = [0u8; 4];
+        for ch in text.chars() {
+            let encoded = ch.encode_utf8(&mut buf).as_bytes();
+            let id = if encoded.len() == 1 {
+                store.intern(0, &[encoded[0] as u32])
+            } else {
+                let mut child_ids = [0u32; 4];
+                for (i, &b) in encoded.iter().enumerate() {
+                    let bid = store.intern(0, &[b as u32]);
+                    store.touch(bid);
+                    child_ids[i] = bid;
+                }
+                store.intern(1, &child_ids[..encoded.len()])
+            };
+            store.touch(id);
+            floor.push(id);
+        }
+        floor
+    }
+
     /// Добавить один токен в конец потока этой полки.
     pub fn push(&mut self, id: TokenId) {
         if let Some(&prev) = self.sequence.last() {
@@ -162,5 +191,17 @@ mod tests {
         // После 'a' встречаются 'b' (2 раза) и 'c' (1 раз) => энтропия > 0.
         let h_a = floor.conditional_entropy(a).expect("row for a");
         assert!(h_a > 0.9 && h_a < 0.93, "unexpected entropy {h_a}");
+    }
+
+    #[test]
+    fn from_str_chars_keeps_multibyte_utf8_intact_and_roundtrips() {
+        let mut store = Store::new();
+        store.init_factory();
+        let text = "Привет, 孔明!";
+        let floor = Floor::from_str_chars(&mut store, text);
+
+        assert_eq!(floor.index, 1);
+        assert_eq!(floor.len(), text.chars().count());
+        assert_eq!(floor.decode_bytes(&store), text.as_bytes());
     }
 }

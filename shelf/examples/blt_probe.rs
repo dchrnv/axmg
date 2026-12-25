@@ -1,6 +1,5 @@
-//! Проба Этапа 1 (см. `ROADMAP.md`): строим полку 0 (байты) и полку 1
-//! (n-арные отрезки по энтропии ветвления, без знания о языке и UTF-8)
-//! на локальных корпусах из `docs/corpus/`.
+//! Проба Этапа 1 (см. `ROADMAP.md`): сравниваем байтовую полку 0 (`from_bytes`)
+//! и символьную полку Unicode (`from_str_chars`) перед BLT-нарезкой.
 //!
 //! Запуск:
 //!   cargo run --release -p axmg --example blt_probe
@@ -12,71 +11,92 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 const SAMPLE_BYTES: usize = 200_000;
-const PREVIEW_BYTES: usize = 260;
+const PREVIEW_CHARS: usize = 220;
 
-fn is_utf8_cont(b: u8) -> bool {
-    (b & 0b1100_0000) == 0b1000_0000
+fn take_utf8_prefix(bytes: &[u8], max_len: usize) -> &str {
+    let end = bytes.len().min(max_len);
+    match std::str::from_utf8(&bytes[..end]) {
+        Ok(s) => s,
+        Err(e) => std::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap_or(""),
+    }
 }
 
-fn probe_corpus(label: &str, rel_path: &str, order: usize, cfg: &BoundaryConfig) {
+fn format_hist(store: &Store, floor: &Floor) -> String {
+    let mut len_hist: BTreeMap<usize, usize> = BTreeMap::new();
+    for &id in &floor.sequence {
+        let k = store.get(id).1.len();
+        *len_hist.entry(k).or_insert(0) += 1;
+    }
+    len_hist
+        .iter()
+        .take(10)
+        .map(|(len, cnt)| format!("{len}:{cnt}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn preview_cuts(store: &Store, floor: &Floor, skip_chars: usize) -> String {
+    let mut parts = Vec::new();
+    let mut seen = 0usize;
+    let mut shown = 0usize;
+    for &id in &floor.sequence {
+        let s = String::from_utf8_lossy(&store.bytes_of(id)).replace(['\n', '\r'], "↵");
+        let n = s.chars().count();
+        if seen + n <= skip_chars {
+            seen += n;
+            continue;
+        }
+        parts.push(s);
+        shown += n;
+        if shown >= PREVIEW_CHARS {
+            break;
+        }
+    }
+    parts.join("|")
+}
+
+fn probe_chars(label: &str, rel_path: &str, order: usize, cfg: &BoundaryConfig, skip_preview: usize) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(rel_path);
     let Ok(raw) = std::fs::read(&path) else {
         println!("[skip] {label}: файл не найден ({})", path.display());
         return;
     };
-    let sample: Vec<u8> = raw.into_iter().take(SAMPLE_BYTES).collect();
+    // Если файл начинается с UTF-8 текста — берём валидный префикс.
+    // Для three_kingdoms_zh.txt пропускаем английский заголовок Gutenberg только в пробе,
+    // чтобы глазами увидеть именно китайские разрезы.
+    let slice = if skip_preview > 0 {
+        let text = String::from_utf8_lossy(&raw);
+        let start = text.find("三國演義").or_else(|| text.find("第一回")).unwrap_or(0);
+        raw[start..].to_vec()
+    } else {
+        raw
+    };
+    let sample_str = take_utf8_prefix(&slice, SAMPLE_BYTES);
 
     let mut store = Store::new();
     store.init_factory();
-    let floor0 = Floor::from_bytes(&mut store, &sample);
+    let floor_in = Floor::from_str_chars(&mut store, sample_str);
 
     let mut model = ContextModel::new(order);
-    model.fit(&floor0.sequence);
+    model.fit(&floor_in.sequence);
 
-    let floor1 = segment_to_floor(&mut store, &floor0, &model, cfg);
-    assert_eq!(floor1.decode_bytes(&store), sample, "round-trip mismatch on {label}");
+    let floor_out = segment_to_floor(&mut store, &floor_in, &model, cfg);
+    assert_eq!(floor_out.decode_bytes(&store), sample_str.as_bytes(), "round-trip mismatch on {label}");
 
-    let mut len_hist: BTreeMap<usize, usize> = BTreeMap::new();
-    let mut utf8_splits = 0usize;
-    let mut pos = 0usize;
-    for &id in &floor1.sequence {
-        let k = store.get(id).1.len();
-        *len_hist.entry(k).or_insert(0) += 1;
-        if pos > 0 && is_utf8_cont(sample[pos]) {
-            utf8_splits += 1;
-        }
-        pos += k;
-    }
-
-    let ratio = floor0.len() as f64 / floor1.len().max(1) as f64;
-    let utf8_split_pct = 100.0 * utf8_splits as f64 / floor1.len().saturating_sub(1).max(1) as f64;
-    println!("=== {label} ({} байт, order={order}) ===", sample.len());
+    let ratio = floor_in.len() as f64 / floor_out.len().max(1) as f64;
+    println!("=== {label} [chars] ({} байт, {} симв., order={order}) ===", sample_str.len(), floor_in.len());
     println!(
-        "  полка 0: len={}, vocab={} | полка 1: len={}, vocab={} | ср. длина={:.2} | разрывов UTF-8={utf8_splits} ({utf8_split_pct:.1}%)",
-        floor0.len(),
-        floor0.vocab_len(),
-        floor1.len(),
-        floor1.vocab_len(),
+        "  вход (полка {}): len={}, vocab={} | выход (полка {}): len={}, vocab={} | ср. длина={:.2} симв.",
+        floor_in.index,
+        floor_in.len(),
+        floor_in.vocab_len(),
+        floor_out.index,
+        floor_out.len(),
+        floor_out.vocab_len(),
         ratio
     );
-    let hist_str: Vec<String> = len_hist
-        .iter()
-        .map(|(len, cnt)| format!("{len}:{cnt}"))
-        .collect();
-    println!("  гистограмма длин (длина:кол-во): {}", hist_str.join(" "));
-
-    // Показать начало потока с `|` на границах (если валидный UTF-8 с потерями).
-    let mut preview_parts: Vec<String> = Vec::new();
-    let mut shown = 0usize;
-    for &id in &floor1.sequence {
-        let b = store.bytes_of(id);
-        shown += b.len();
-        preview_parts.push(String::from_utf8_lossy(&b).replace('\n', "↵"));
-        if shown >= PREVIEW_BYTES {
-            break;
-        }
-    }
-    println!("  разрезы: {}\n", preview_parts.join("|"));
+    println!("  гистограмма длин (симв:кол-во): {}", format_hist(&store, &floor_out));
+    println!("  разрезы: {}\n", preview_cuts(&store, &floor_out, 0));
 }
 
 fn main() {
@@ -87,16 +107,16 @@ fn main() {
         min_delta_bits: 0.5,
         max_chunk_len: 16,
     };
-    println!("=== axmg blt_probe (cfg={cfg:?}) ===\n");
+    println!("=== axmg blt_probe [chars] (cfg={cfg:?}) ===\n");
 
     let corpora = [
-        ("cyrillic (zaitsev_ocr)", "../docs/corpus/text/zaitsev_ocr.txt"),
-        ("english (wikitext_2)", "../docs/corpus/text/wikitext_2_train.txt"),
-        ("chinese (three_kingdoms)", "../docs/corpus/text/three_kingdoms_zh.txt"),
-        ("chess (Kasparov.pgn)", "../docs/corpus/games/Kasparov.pgn"),
+        ("cyrillic (zaitsev_ocr)", "../docs/corpus/text/zaitsev_ocr.txt", 0),
+        ("english (wikitext_2)", "../docs/corpus/text/wikitext_2_train.txt", 0),
+        ("chinese (three_kingdoms)", "../docs/corpus/text/three_kingdoms_zh.txt", 1),
+        ("chess (Kasparov.pgn)", "../docs/corpus/games/Kasparov.pgn", 0),
     ];
 
-    for (label, path) in corpora {
-        probe_corpus(label, path, 2, &cfg);
+    for (label, path, skip_header) in corpora {
+        probe_chars(label, path, 2, &cfg, skip_header);
     }
 }
