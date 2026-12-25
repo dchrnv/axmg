@@ -1,6 +1,6 @@
 # axmg — Руководство по интеграции и использованию библиотеки (Library Guide)
 
-**Версия:** 0.5.0  
+**Версия:** 0.6.0  
 **Крейт:** `axmg` (`shelf/`)  
 **Лицензия:** AGPLv3
 
@@ -151,13 +151,14 @@ impl VocalizerHead {
 
 ---
 
-## 5. Новые модули полок, границ, MDL и KV (v0.5.0)
+## 5. Новые модули полок, границ, MDL, KV и VQ (v0.6.0)
 
-Поверх неизменяемого `Store` добавлены 4 независимых модуля (без изменения формата `redb` и старого `merge.rs`):
+Поверх неизменяемого `Store` добавлены 5 независимых модулей (без изменения формата `redb` и старого `merge.rs`):
 - `axmg::floor` (`Floor`, `FloorStack`) — явные этажи поверх `Store` с `from_bytes`, `from_str_chars` и побитовым `decode_bytes()`.
 - `axmg::boundary` (`ContextModel`, `find_boundaries`, `segment_to_floor`) — BLT-границы по энтропии ветвления и удивительности, n-арные отрезки произвольной длины.
 - `axmg::segment` (`segment_lexicon`, `SegmentConfig`) — батчевая MDL-декомпозиция (в духе Morfessor 1.0) в режиме «сна».
 - `axmg::kv` (`KvStore`, `KvConfig`) — постоянный разреженный PPMI KV-индекс с поиском по признакам без имени (`query_by_features`), поиском аналогов (`query_similar`) и сохранением вне `Store` (`save_json` / `load_json`).
+- `axmg::vq` (`GrowingVq`, `VqConfig`) — растущая книга образцов для сенсорных потоков (включая реальный MP3 через `audio_probe.rs`), подающая поток прямо в `FloorStack`.
 
 Подробности плана и измеренные результаты прогонов см. в [`ROADMAP.md`](../ROADMAP.md) и [`RESULTS.md`](../RESULTS.md).
 

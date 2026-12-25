@@ -40,7 +40,7 @@ No vector databases. No embedding models. No dictionaries. 100% deterministic an
 - **Sub-graph Associative Recall:** Instant recall of related concepts via sparse PPMI co-occurrence matrices and random walks.
 - **ACID Persistence via `redb`:** Single-transaction atomic commits for token bodies and eviction logs. Resilient against crashes and power loss.
 - **High Token Efficiency:** Proven **96.89% reduction** in LLM prompt context size (32.2x compression factor) when feeding active focus context.
-- **Hierarchical Floors & N-ary Segmentation (v0.5.0):** Explicit `Floor` / `FloorStack` layers above the untouched `Store` (byte and Unicode char constructors), BLT-style entropy boundary detection (`boundary`), batch MDL morpheme discovery (`segment`), and persistent sparse PPMI `KvStore` (`kv`) for recall by context without the target name (**31.8x–35.8x** above random in `kv_probe`).
+- **Hierarchical Floors & N-ary Segmentation (v0.6.0):** Explicit `Floor` / `FloorStack` layers above the untouched `Store` (byte, Unicode char, and sensor VQ entry points), BLT-style entropy boundary detection (`boundary`), batch MDL morpheme discovery (`segment`), persistent sparse PPMI `KvStore` (`kv`, **31.8x–35.8x** above random on text), and growing VQ codebook (`vq`, **69.0% R@10 vs 5.7% shuffle** on real MP3 with per-band z-score).
 
 ---
 
@@ -52,7 +52,7 @@ Add `axmg` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-axmg = "0.5.0"
+axmg = "0.6.0"
 ```
 
 ### 2. Or Run Pre-Built via GitHub Packages
@@ -151,7 +151,7 @@ cargo run -p axmg --example quickstart
 | `memory.stats()` | Engine statistics (token count, compression ratio, active focus ratio). |
 | `memory.save()` | Explicit transactional flush to disk. |
 
-### Layered Memory Modules (v0.5.0)
+### Layered Memory Modules (v0.6.0)
 
 | Module | Description |
 |---|---|
@@ -159,8 +159,9 @@ cargo run -p axmg --example quickstart
 | `axmg::boundary` | Causal branching-entropy / surprisal boundary detector (`ContextModel`, `find_boundaries`, `segment_to_floor`) producing flat n-ary chunks of arbitrary length. |
 | `axmg::segment` | Offline batch MDL decomposition (`segment_lexicon`, Morfessor 1.0 Baseline style) over arbitrary `TokenId` sequences. |
 | `axmg::kv` | Persistent sparse L2-normalized PPMI `KvStore` (`query_by_features`, `query_similar`, `save_json` / `load_json`) stored outside `Store`. |
+| `axmg::vq` | Growing vector quantizer (`GrowingVq`, `VqConfig`) creating prototypes on demand with channel isolation and `encode_to_floor()` feeding `FloorStack` and `KvStore`. |
 
-Probe examples: `blt_probe`, `stack_probe`, `morfessor_probe`, `kv_probe` (see [RESULTS.md](RESULTS.md) for measured outputs).
+Probe examples: `blt_probe`, `stack_probe`, `morfessor_probe`, `kv_probe`, `vq_probe`, `audio_probe` (see [RESULTS.md](RESULTS.md) for measured outputs).
 
 ---
 
@@ -180,7 +181,7 @@ Probe examples: `blt_probe`, `stack_probe`, `morfessor_probe`, `kv_probe` (see [
 
 ## 🧪 Testing & Verification
 
-Run the comprehensive test suite (106 unit tests + 1 doc test; 1 ignored local-corpus calibration test):
+Run the comprehensive test suite (108 unit tests + 1 doc test; 1 ignored local-corpus calibration test):
 ```bash
 cargo test
 ```

@@ -14,7 +14,7 @@ pub struct SensoryInputPayload {
 }
 
 fn main() {
-    println!("=== axmg (Axiom Gemini) — Outer Harness v0.5.0 ===");
+    println!("=== axmg (Axiom Gemini) — Outer Harness v0.6.0 ===");
 
     // 1. Инициализация универсального движка памяти Axmg из библиотеки
     let mut engine = Axmg::in_memory();

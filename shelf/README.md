@@ -2,7 +2,7 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](../LICENSE)
 [![Rust: 2024](https://img.shields.io/badge/Rust-2024-orange.svg)](https://www.rust-lang.org)
-![Version: v0.5.0](https://img.shields.io/badge/Version-v0.5.0-green.svg)
+![Version: v0.6.0](https://img.shields.io/badge/Version-v0.6.0-green.svg)
 
 `shelf` — это встраиваемая, независимая и детерминированная Rust-библиотека ассоциативной памяти без использования векторных баз данных, эмбеддингов и нейросетевых словарей.
 
@@ -16,7 +16,7 @@
 
 ```toml
 [dependencies]
-axmg = "0.5.0"
+axmg = "0.6.0"
 ```
 
 ### 1. Минимальный пример (In-Memory)
@@ -102,6 +102,7 @@ let memory = AxmgBuilder::new()
 | **BLT Boundaries** | Каузальный детектор границ по энтропии/удивительности с n-арной нарезкой произвольной длины. | [`boundary.rs`](src/boundary.rs) |
 | **MDL Segment (Morfessor)** | Батчевая декомпозиция в режиме «сна» по минимальной длине описания. | [`segment.rs`](src/segment.rs) |
 | **Persistent KvStore** | Постоянные разреженные L2-нормированные PPMI-ключи `K` и значения `V`, поиск без имени узла. | [`kv.rs`](src/kv.rs) |
+| **Growing VQ** | Растущая книга образцов для сенсорных потоков (аудио/векторы), вход прямо в `Floor` / `FloorStack`. | [`vq.rs`](src/vq.rs) |
 
 ---
 

@@ -38,6 +38,7 @@ pub mod second_shelf;
 pub mod segment;
 pub mod store;
 pub mod surprise;
+pub mod vq;
 pub mod walks;
 pub mod wheel;
 pub mod port;
@@ -62,6 +63,7 @@ pub use surprise::{
     classify_surprise, compute_surprise_score, s_growth, s_static, s_static_focused, surprise,
     SurpriseReport, SurpriseVerdict,
 };
+pub use vq::{GrowingVq, VqConfig, VqPrototype};
 pub use wheel::{TurnReport, WheelState, REVOLUTION_CHUNK_BYTES};
 
 /// Порог рождения пары (T в python-эталоне). Значение унаследовано из
