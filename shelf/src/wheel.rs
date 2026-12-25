@@ -181,12 +181,13 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires local corpus file docs/corpus/text/bhagavad_gita.txt"]
     fn gita_calibration_is_approximately_44_revolutions() {
         // План 3 округляет размер файла до "2.8 МБ" — точный размер
         // (2 814 658 байт) даёт 43 оборота, план говорит "≈ 44": это
         // округление калибровки, не точное число, допуск ±1.
         let manifest_dir = env!("CARGO_MANIFEST_DIR");
-        let corpus_path = std::path::Path::new(manifest_dir).join("../docs/corpus/bhagavad_gita.txt");
+        let corpus_path = std::path::Path::new(manifest_dir).join("../docs/corpus/text/bhagavad_gita.txt");
         let bytes = std::fs::read(&corpus_path).expect("bhagavad_gita.txt");
         let expected = bytes.len().div_ceil(REVOLUTION_CHUNK_BYTES);
         assert!((43..=44).contains(&expected), "калибровка плана 3: 2.8 МБ / 64 КБ ≈ 44 оборота, получили {expected}");

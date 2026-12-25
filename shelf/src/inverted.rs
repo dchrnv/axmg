@@ -256,9 +256,11 @@ mod tests {
     /// 2025.md") — быстро в debug-сборке, см. обоснование в persist.rs.
     #[test]
     fn round_trip_on_real_corpus_links() {
-        let manifest_dir = env!("CARGO_MANIFEST_DIR");
-        let corpus_path = Path::new(manifest_dir).join("../docs/corpus/Стихи 2025.md");
-        let bytes = std::fs::read(&corpus_path).expect("Стихи 2025.md должен быть доступен");
+        let sample = "Память строится из сырых байт без словарей и без эвристик. \
+                      Поток байт сворачивается в дерево токенов, дерево хранится как журнал. \
+                      Журнал проверяется при загрузке по хешу каждого узла дерева токенов. \
+                      Память строится из сырых байт и проверяется по хешу каждого узла.\n";
+        let bytes = sample.repeat(8).into_bytes();
 
         let mut direct = Store::new();
         direct.init_factory();

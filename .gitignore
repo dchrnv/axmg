@@ -9,3 +9,7 @@ __pycache__/
 experiment_results.json
 arch/
 agent_project_staging/
+docs/corpus/
+docs/notebook/
+Icon/
+img/

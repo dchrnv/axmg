@@ -238,11 +238,12 @@ mod tests {
         use crate::context::{ContextExtractor, Neighbor, Parent};
         use crate::merge::{self, Sequence, TieBreak};
         use crate::{read_and_touch, Store, BIRTH_THRESHOLD};
-        use std::path::Path;
 
-        let manifest_dir = env!("CARGO_MANIFEST_DIR");
-        let corpus_path = Path::new(manifest_dir).join("../docs/corpus/Стихи 2025.md");
-        let bytes = std::fs::read(&corpus_path).expect("Стихи 2025.md должен быть доступен");
+        let sample = "Память строится из сырых байт без словарей и без эвристик. \
+                      Поток байт сворачивается в дерево токенов, дерево хранится как журнал. \
+                      Журнал проверяется при загрузке по хешу каждого узла дерева токенов. \
+                      Память строится из сырых байт и проверяется по хешу каждого узла.\n";
+        let bytes = sample.repeat(8).into_bytes();
 
         let mut store = Store::new();
         store.init_factory();

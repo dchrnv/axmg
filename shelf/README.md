@@ -1,8 +1,8 @@
 # axmg-kernel (shelf) — Движок ассоциативной памяти на базе Merkle DAG
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](file:///home/assis/axmg/LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](../LICENSE)
 [![Rust: 2024](https://img.shields.io/badge/Rust-2024-orange.svg)](https://www.rust-lang.org)
-[![Status: Frozen v0.1.0](https://img.shields.io/badge/Status-Frozen%20v0.1.0-green.svg)](file:///home/assis/axmg/STATUS.md)
+![Status: Frozen v0.1.0](https://img.shields.io/badge/Status-Frozen%20v0.1.0-green.svg)
 
 `shelf` — это встраиваемая, независимая и детерминированная Rust-библиотека ассоциативной памяти без использования векторных баз данных, эмбеддингов и нейросетевых словарей.
 
@@ -92,12 +92,12 @@ let memory = AxmgBuilder::new()
 
 | Концепт | Описание | Модуль |
 |---|---|---|
-| **Store (Merkle DAG)** | Неизменяемая SoA-арена токенов. Детерминированные SHA-256 хеши. Фабричные 256 байт на нулевом уровне. | [`store.rs`](file:///home/assis/axmg/shelf/src/store.rs) |
-| **StreamingRecognizer** | Потоковая свёртка чанков произвольного размера за $O(N)$ без словаря. | [`recognizer.rs`](file:///home/assis/axmg/shelf/src/recognizer.rs) |
-| **WheelState (Колесо времени)** | Дискретные эпохи (обороты). Трекинг времени последнего касания (`last_touched`). | [`wheel.rs`](file:///home/assis/axmg/shelf/src/wheel.rs) |
-| **Eviction & FocusSet ($K=3$)** | Generational GC (mark без sweep). Корневое окно $K=3$ оборотов + срез 25% пограничных по PPMI-весу. | [`death.rs`](file:///home/assis/axmg/shelf/src/death.rs) |
-| **Surprise ($S_{\text{static}}, S_{\text{growth}}$)** | Потоковый расчет удивления в горячем цикле без клонирования стора. Классификация: Familiar / NovelGrowth / Noise. | [`surprise.rs`](file:///home/assis/axmg/shelf/src/surprise.rs) |
-| **PPMI Recall** | Субграфный ассоциативный поиск по матрице совместной встречаемости. | [`recall.rs`](file:///home/assis/axmg/shelf/src/recall.rs) |
+| **Store (Merkle DAG)** | Неизменяемая SoA-арена токенов. Детерминированные SHA-256 хеши. Фабричные 256 байт на нулевом уровне. | [`store.rs`](src/store.rs) |
+| **StreamingRecognizer** | Потоковая свёртка чанков произвольного размера за $O(N)$ без словаря. | [`recognizer.rs`](src/recognizer.rs) |
+| **WheelState (Колесо времени)** | Дискретные эпохи (обороты). Трекинг времени последнего касания (`last_touched`). | [`wheel.rs`](src/wheel.rs) |
+| **Eviction & FocusSet ($K=3$)** | Generational GC (mark без sweep). Корневое окно $K=3$ оборотов + срез 25% пограничных по PPMI-весу. | [`death.rs`](src/death.rs) |
+| **Surprise ($S_{\text{static}}, S_{\text{growth}}$)** | Потоковый расчет удивления в горячем цикле без клонирования стора. Классификация: Familiar / NovelGrowth / Noise. | [`surprise.rs`](src/surprise.rs) |
+| **PPMI Recall** | Субграфный ассоциативный поиск по матрице совместной встречаемости. | [`recall.rs`](src/recall.rs) |
 
 ---
 
